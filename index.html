@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Meu Alarme</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        fundo: '#121214',
+                        card: '#1E1E20',
+                        barraInferior: '#2C2C2E',
+                        azul: '#0A84FF',
+                        textoClaro: '#FFFFFF',
+                        textoCinza: '#8E8E93',
+                        cinzaEscuro: '#3A3A3C',
+                        vermelho: '#FF3B30',
+                        verde: '#34C759'
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        * {
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        .alarme-card {
+            transition: all 0.2s;
+        }
+        
+        @keyframes tocar {
+            0% { background-color: #1E1E20; }
+            50% { background-color: #FF3B3030; }
+            100% { background-color: #1E1E20; }
+        }
+        
+        .tocando {
+            animation: tocar 0.8s ease-in-out 3;
+        }
+        
+        .switch {
+            width: 52px;
+            height: 28px;
+            background-color: #555559;
+            border-radius: 28px;
+            position: relative;
+            transition: all 0.25s ease;
+            cursor: pointer;
+        }
+        
+        .switch.ativo {
+            background-color: #0A84FF;
+        }
+        
+        .switch .bolinha {
+            width: 24px;
+            height: 24px;
+            background-color: white;
+            border-radius: 24px;
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            transition: transform 0.25s;
+        }
+        
+        .switch.ativo .bolinha {
+            transform: translateX(24px);
+        }
+        
+        .menu-contextual {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background-color: #1C1C1E;
+            border-radius: 20px 20px 0 0;
+            z-index: 2000;
+            transform: translateY(100%);
+            transition: transform 0.3s;
+        }
+        
+        .menu-contextual.aberto {
+            transform: translateY(0);
+        }
+        
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(0,0,0,0.6);
+            z-index: 1999;
+            display: none;
+        }
+        
+        .overlay.aberto {
+            display: block;
+        }
+        
+        .tela-adicionar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #121214;
+            z-index: 1000;
+            padding: 24px 20px;
+            overflow-y: auto;
+            display: none;
+        }
+        
+        .dia-btn {
+            width: 46px;
+            height: 46px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 17px;
+            font-weight: 500;
+            background-color: #2C2C2E;
+            color: #8E8E93;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        
+        .dia-btn.ativo {
+            background-color: #0A84FF;
+            color: white;
+        }
+        
+        .aba {
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+        
+        .aba.ativa {
+            background-color: #3A3A3C;
+            color: white;
+        }
+        
+        .tela-conteudo {
+            display: none;
+        }
+        
+        .tela-conteudo.ativa {
+            display: block;
+        }
+        
+        /* ROLETA CENTRALIZADA PERFEITA */
+        .roleta-picker {
+            height: 180px;
+            overflow-y: scroll;
+            scroll-snap-type: y mandatory;
+            scrollbar-width: none;
+            mask-image: linear-gradient(to bottom, transparent, black 20%, black 80%, transparent);
+            -webkit-mask-image: linear-gradient(to bottom, transparent, black 20%, black 80%, transparent);
+        }
+        
+        .roleta-picker::-webkit-scrollbar {
+            display: none;
+        }
+        
+        .roleta-item {
+            height: 60px;
+            scroll-snap-align: center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            font-weight: 500;
+            color: #6E6E73;
+            transition: all 0.15s ease;
+        }
+        
+        .roleta-item.selecionado {
+            font-size: 44px;
+            font-weight: 700;
+            color: #FFFFFF;
+        }
+        
+        /* Para o temporizador */
+        .roleta-picker-pequeno {
+            height: 150px;
+            overflow-y: scroll;
+            scroll-snap-type: y mandatory;
+            scrollbar-width: none;
+            mask-image: linear-gradient(to bottom, transparent, black 20%, black 80%, transparent);
+        }
+        
+        .roleta-picker-pequeno::-webkit-scrollbar {
+            display: none;
+        }
+        
+        .roleta-item-pequeno {
+            height: 50px;
+            scroll-snap-align: center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            font-weight: 500;
+            color: #6E6E73;
+        }
+        
+        .roleta-item-pequeno.selecionado {
+            font-size: 36px;
+            font-weight: 700;
+            color: #FFFFFF;
+        }
+        
+        .cidade-card {
+            background-color: #1E1E20;
+            border-radius: 20px;
+            padding: 16px;
+            margin-bottom: 12px;
+        }
+        
+        .cronometro-display {
+            font-family: monospace;
+            font-size: 64px;
+            font-weight: 600;
+            letter-spacing: 2px;
+        }
+        
+        .volta-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px 0;
+            border-bottom: 0.5px solid #2C2C2E;
+        }
+        
+        .temp-seletor {
+            text-align: center;
+        }
+        
+        .temp-seletor-label {
+            color: #8E8E93;
+            font-size: 14px;
+            margin-top: 8px;
+        }
+    </style>
+</head>
+<body class="bg-fundo min-h-screen text-textoClaro">
+    <!-- TELA ALARME -->
+    <div id="telaAlarme" class="tela-conteudo ativa">
+        <div class="max-w-md mx-auto px-5 py-6">
+            <div class="text-center mt-2 mb-8">
+                <div class="w-12 h-12 rounded-2xl bg-azul mx-auto mb-4 flex items-center justify-center">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="white">
+                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM12 20c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/>
+                        <path d="M12.5 7H11v6l5.25 3.15.75-1.23-4.5-2.67z"/>
+                    </svg>
+                </div>
+                <h1 class="text-2xl font-semibold" id="cabecalhoTexto">Próximo Alarme</h1>
+                <p class="text-textoCinza text-sm mt-1" id="infoProximo">---</p>
+            </div>
+
+            <div class="flex justify-end mb-5">
+                <button id="btnAdicionar" class="w-10 h-10 rounded-full bg-azul flex items-center justify-center">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5">
+                        <path d="M12 5v14M5 12h14"/>
+                    </svg>
+                </button>
+            </div>
+
+            <div id="listaAlarmes" class="space-y-3 pb-32"></div>
+        </div>
+    </div>
+
+    <!-- TELA RELÓGIO MUNDIAL -->
+    <div id="telaRelogioMundial" class="tela-conteudo">
+        <div class="max-w-md mx-auto px-5 py-6">
+            <div class="text-center mt-2 mb-8">
+                <div class="w-12 h-12 rounded-2xl bg-azul mx-auto mb-4 flex items-center justify-center">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="white">
+                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM12 20c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/>
+                        <path d="M12.5 7H11v6l5.25 3.15.75-1.23-4.5-2.67z"/>
+                    </svg>
+                </div>
+                <h1 class="text-2xl font-semibold">Relógio mundial</h1>
+            </div>
+
+            <div class="cidade-card">
+                <div class="flex justify-between items-center">
+                    <div>
+                        <h2 class="text-xl font-semibold">Londres</h2>
+                        <p class="text-textoCinza text-sm">4 horas adiante</p>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-3xl font-bold" id="londresHora">23:05</p>
+                        <p class="text-textoCinza text-sm">8°</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="cidade-card">
+                <div class="flex justify-between items-center">
+                    <div>
+                        <h2 class="text-xl font-semibold">Brasília</h2>
+                        <p class="text-textoCinza text-sm">Fuso horário local</p>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-3xl font-bold" id="brasiliaHora">19:05</p>
+                        <p class="text-textoCinza text-sm">23°</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TELA CRONÔMETRO -->
+    <div id="telaCronometro" class="tela-conteudo">
+        <div class="max-w-md mx-auto px-5 py-6">
+            <div class="text-center mt-8">
+                <div class="bg-card rounded-3xl p-8 mb-6">
+                    <div class="cronometro-display" id="cronometroDisplay">00:00,00</div>
+                </div>
+                <div class="flex justify-center gap-6 mb-8" id="cronBotoes"></div>
+                <div class="flex justify-between text-textoCinza text-sm px-2 mb-2">
+                    <span>Tempo das voltas</span>
+                    <span>Tempo geral</span>
+                </div>
+                <div id="listaVoltas" class="mt-2 max-h-64 overflow-y-auto"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TELA TEMPORIZADOR -->
+    <div id="telaTemporizador" class="tela-conteudo">
+        <div class="max-w-md mx-auto px-5 py-6">
+            <div class="text-center mt-8">
+                <div class="flex justify-center gap-4 mb-8">
+                    <div class="temp-seletor">
+                        <div class="roleta-picker-pequeno" id="roletaHorasTemp"></div>
+                        <div class="temp-seletor-label">Horas</div>
+                    </div>
+                    <div class="temp-seletor">
+                        <div class="roleta-picker-pequeno" id="roletaMinutosTemp"></div>
+                        <div class="temp-seletor-label">Minutos</div>
+                    </div>
+                    <div class="temp-seletor">
+                        <div class="roleta-picker-pequeno" id="roletaSegundosTemp"></div>
+                        <div class="temp-seletor-label">Segundos</div>
+                    </div>
+                </div>
+                
+                <div class="bg-card rounded-3xl p-6 mb-6">
+                    <div class="text-5xl font-bold tracking-wider" id="tempDisplayGrande">00 : 00 : 00</div>
+                </div>
+                
+                <div class="flex justify-center gap-6" id="tempBotoes"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- BARRA INFERIOR -->
+    <div class="fixed bottom-6 left-1/2 transform -translate-x-1/2 w-full max-w-[320px] px-4 z-50">
+        <div class="bg-barraInferior rounded-2xl p-2 flex items-center justify-between shadow-lg">
+            <button class="aba ativa w-12 h-12 flex items-center justify-center rounded-xl transition" data-tela="alarme">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM12 20c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/><path d="M12.5 7H11v6l5.25 3.15.75-1.23-4.5-2.67z"/></svg>
+            </button>
+            <button class="aba w-12 h-12 flex items-center justify-center rounded-xl text-textoCinza transition" data-tela="relogio">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM12 20c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/><path d="M12.5 7H11v6l5.25 3.15.75-1.23-4.5-2.67z"/></svg>
+            </button>
+            <button class="aba w-12 h-12 flex items-center justify-center rounded-xl text-textoCinza transition" data-tela="cronometro">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M15 1H9v6l3 3 3-3z"/><path d="M12 4C7.03 4 3 8.03 3 13s4.03 9 9 9 9-4.03 9-9-4.03-9-9-9z"/></svg>
+            </button>
+            <button class="aba w-12 h-12 flex items-center justify-center rounded-xl text-textoCinza transition" data-tela="temporizador">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2v4l3-3-3-3zM8 5v2h8V5H8z"/><path d="M12 4C7.03 4 3 8.03 3 13s4.03 9 9 9 9-4.03 9-9-4.03-9-9-9z"/></svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- MENU CONTEXTUAL -->
+    <div class="overlay" id="menuOverlay"></div>
+    <div class="menu-contextual" id="menuContextual">
+        <div class="p-5">
+            <div class="flex justify-between items-center mb-4">
+                <span class="text-textoCinza text-base">Todos</span>
+                <span class="text-azul text-base">1 selecionada</span>
+            </div>
+            <div class="flex gap-3 mb-4">
+                <button id="menuCancelar" class="flex-1 py-3 rounded-xl bg-cinzaEscuro text-textoClaro font-medium">Cancelar</button>
+                <button id="menuDesativar" class="flex-1 py-3 rounded-xl bg-azul text-white font-medium">Desativar</button>
+            </div>
+            <button id="menuExcluirTudo" class="w-full py-3 rounded-xl bg-vermelho text-white font-medium">Excluir tudo</button>
+        </div>
+    </div>
+
+    <!-- TELA ADICIONAR -->
+    <div class="tela-adicionar" id="telaAdicionar">
+        <div class="flex justify-between items-center mb-8">
+            <button id="btnCancelar" class="text-textoCinza text-base font-medium">Cancelar</button>
+            <h2 class="text-xl font-semibold" id="tituloModal">Novo Alarme</h2>
+            <button id="btnSalvar" class="text-azul text-base font-semibold">Salvar</button>
+        </div>
+        <div class="flex justify-center items-center gap-8 mb-10">
+            <div class="w-[130px]"><div class="roleta-picker" id="roletaHoras"></div></div>
+            <span class="text-6xl font-light text-white">:</span>
+            <div class="w-[130px]"><div class="roleta-picker" id="roletaMinutos"></div></div>
+        </div>
+        <div class="bg-card rounded-2xl p-5 mb-6">
+            <div class="flex justify-between items-center mb-4">
+                <span class="text-textoCinza text-sm">Próximo toque</span>
+                <span class="text-azul text-sm font-medium" id="previewData">--:--</span>
+            </div>
+            <div class="flex justify-between mb-6">
+                <div class="dia-btn" data-dia="0">D</div><div class="dia-btn" data-dia="1">S</div>
+                <div class="dia-btn" data-dia="2">T</div><div class="dia-btn" data-dia="3">Q</div>
+                <div class="dia-btn" data-dia="4">Q</div><div class="dia-btn" data-dia="5">S</div>
+                <div class="dia-btn" data-dia="6">S</div>
+            </div>
+            <input type="text" id="nomeAlarme" placeholder="Nome do alarme" class="w-full bg-transparent border-b border-[#2C2C2E] py-2 outline-none focus:border-azul">
+        </div>
+    </div>
+
+    <script>
+        // ========== ALARMES ==========
+        let alarmes = [];
+        let editandoId = null;
+        let horaEdit = 6, minutoEdit = 0;
+        let diasEdit = [1,2,3,4,5];
+        let disparosRecentes = new Map();
+        let menuAlarmeId = null;
+        const diasAbrev = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+
+        function falar(texto) {
+            if(!window.speechSynthesis) return;
+            const utterance = new SpeechSynthesisUtterance(texto);
+            utterance.lang = 'pt-BR';
+            utterance.rate = 0.9;
+            window.speechSynthesis.cancel();
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function tocarSom() {
+            try {
+                const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.frequency.value = 880;
+                gain.gain.value = 0.35;
+                osc.start();
+                gain.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + 2);
+                osc.stop(audioCtx.currentTime + 2);
+                if(audioCtx.state === 'suspended') audioCtx.resume();
+            } catch(e) { console.log("Som"); }
+        }
+
+        function dispararAlarme(alarme) {
+            const card = document.querySelector(`.alarme-card[data-id="${alarme.id}"]`);
+            if(card) {
+                card.classList.add('tocando');
+                setTimeout(() => card.classList.remove('tocando'), 2000);
+            }
+            tocarSom();
+            const nome = alarme.nome && alarme.nome.trim() ? alarme.nome : "Alarme";
+            falar(`${nome}, hora de levantar!`);
+            alert(`${nome} - ${alarme.hora.toString().padStart(2,'0')}:${alarme.minuto.toString().padStart(2,'0')}\n\nHORA DE ACORDAR!`);
+            if(navigator.vibrate) navigator.vibrate(500);
+        }
+
+        function verificarAlarmes() {
+            const agora = new Date();
+            const horaAtual = agora.getHours();
+            const minutoAtual = agora.getMinutes();
+            const diaSemana = agora.getDay();
+            for(let al of alarmes) {
+                if(al.ativo && al.hora === horaAtual && al.minuto === minutoAtual && al.repetir.includes(diaSemana)) {
+                    const chave = `disp_${al.id}_${agora.getDate()}_${horaAtual}`;
+                    if(!disparosRecentes.has(chave)) {
+                        disparosRecentes.set(chave, true);
+                        dispararAlarme(al);
+                        setTimeout(() => disparosRecentes.delete(chave), 60000);
+                    }
+                }
+            }
+        }
+
+        function calcularProximoAlarme() {
+            const agora = new Date();
+            let melhor = null, menorMs = Infinity;
+            for(let al of alarmes) {
+                if(!al.ativo) continue;
+                for(let dias=0; dias<=7; dias++) {
+                    let data = new Date(agora);
+                    data.setHours(al.hora, al.minuto, 0, 0);
+                    let diaAlvo = (agora.getDay() + dias) % 7;
+                    if(al.repetir.includes(diaAlvo)) {
+                        let diffDias = (diaAlvo - agora.getDay() + 7) % 7;
+                        if(diffDias === 0 && data <= agora) diffDias = 7;
+                        data.setDate(agora.getDate() + diffDias);
+                        let diff = data - agora;
+                        if(diff > 0 && diff < menorMs) {
+                            menorMs = diff;
+                            melhor = { alarme: al, data: data };
+                        }
+                        break;
+                    }
+                }
+            }
+            return melhor;
+        }
+
+        function atualizarProximoAlarmeUI() {
+            const p = calcularProximoAlarme();
+            const header = document.getElementById('cabecalhoTexto');
+            const info = document.getElementById('infoProximo');
+            if(!p) {
+                header.innerText = 'Sem alarmes ativos';
+                info.innerText = 'Ative um alarme';
+                return;
+            }
+            const diff = p.data - new Date();
+            let horas = Math.floor(diff / 3600000);
+            let minutos = Math.floor((diff % 3600000) / 60000);
+            let str = '';
+            if(horas > 0) str += `${horas}h`;
+            if(minutos > 0) str += `${str ? ' ' : ''}${minutos}min`;
+            if(!str) str = 'agora';
+            header.innerText = `Alarme em ${str}`;
+            info.innerText = `${diasAbrev[p.data.getDay()]}, ${p.data.getDate()}/${p.data.getMonth()+1} • ${p.alarme.hora.toString().padStart(2,'0')}:${p.alarme.minuto.toString().padStart(2,'0')}`;
+        }
+
+        function textoRepeticao(r) {
+            if(!r.length) return 'Nunca';
+            if(r.length===7) return 'Todos os dias';
+            if(r.length===5 && !r.includes(0) && !r.includes(6)) return 'Dias úteis (Seg-Sex)';
+            const sel = r.sort((a,b)=>a-b).map(d=>diasAbrev[d]);
+            return sel.length<=3 ? sel.join(', ') : `${sel.slice(0,3).join(', ')}+${sel.length-3}`;
+        }
+
+        function salvarTudo() {
+            localStorage.setItem('meuAlarme_final', JSON.stringify(alarmes));
+            renderizarAlarmes();
+            atualizarProximoAlarmeUI();
+        }
+
+        function excluirTodosAlarmes() {
+            alarmes = [];
+            alarmes.push({
+                id: Date.now(),
+                hora: 6,
+                minuto: 0,
+                ativo: false,
+                repetir: [1,2,3,4,5],
+                nome: "Bom dia"
+            });
+            salvarTudo();
+        }
+
+        function desativarAlarmeMenu() {
+            if(menuAlarmeId !== null) {
+                const alarme = alarmes.find(a => a.id === menuAlarmeId);
+                if(alarme) {
+                    alarme.ativo = false;
+                    salvarTudo();
+                }
+            }
+            fecharMenu();
+        }
+
+        function abrirMenu(alarmeId) {
+            menuAlarmeId = alarmeId;
+            document.getElementById('menuOverlay').classList.add('aberto');
+            document.getElementById('menuContextual').classList.add('aberto');
+        }
+
+        function fecharMenu() {
+            document.getElementById('menuOverlay').classList.remove('aberto');
+            document.getElementById('menuContextual').classList.remove('aberto');
+            menuAlarmeId = null;
+        }
+
+        function renderizarAlarmes() {
+            const container = document.getElementById('listaAlarmes');
+            if(alarmes.length===0) {
+                container.innerHTML = '<div class="text-center text-textoCinza py-12">Nenhum alarme</div>';
+                return;
+            }
+            container.innerHTML = alarmes.map(al => `
+                <div class="bg-card rounded-2xl p-4 alarme-card" data-id="${al.id}" data-longpress="${al.id}">
+                    <div class="flex items-center justify-between">
+                        <div class="flex-1" data-editar="${al.id}">
+                            <div class="text-5xl font-semibold">${al.hora.toString().padStart(2,'0')}:${al.minuto.toString().padStart(2,'0')}</div>
+                            <div class="flex gap-2 mt-1">
+                                <span class="text-azul text-sm">${al.nome || 'Alarme'}</span>
+                                <span class="text-textoCinza text-xs">• ${textoRepeticao(al.repetir)}</span>
+                            </div>
+                        </div>
+                        <div class="switch ${al.ativo ? 'ativo' : ''}" data-toggle="${al.id}">
+                            <div class="bolinha"></div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+            
+            document.querySelectorAll('[data-toggle]').forEach(el => {
+                el.onclick = (e) => {
+                    e.stopPropagation();
+                    const id = parseInt(el.dataset.toggle);
+                    const a = alarmes.find(x => x.id === id);
+                    if(a) {
+                        a.ativo = !a.ativo;
+                        if(a.ativo) el.classList.add('ativo');
+                        else el.classList.remove('ativo');
+                        salvarTudo();
+                    }
+                };
+            });
+            
+            document.querySelectorAll('[data-editar]').forEach(el => {
+                el.onclick = (e) => {
+                    e.stopPropagation();
+                    abrirEditor(parseInt(el.dataset.editar));
+                };
+            });
+            
+            let timer;
+            document.querySelectorAll('[data-longpress]').forEach(el => {
+                const id = parseInt(el.dataset.longpress);
+                el.addEventListener('touchstart', () => { timer = setTimeout(() => abrirMenu(id), 800); });
+                el.addEventListener('touchend', () => clearTimeout(timer));
+                el.addEventListener('touchmove', () => clearTimeout(timer));
+            });
+        }
+
+        function carregarAlarmes() {
+            const saved = localStorage.getItem('meuAlarme_final');
+            if(saved) {
+                try { alarmes = JSON.parse(saved); } catch(e) { alarmes = []; }
+            }
+            if(alarmes.length === 0) {
+                alarmes.push({
+                    id: Date.now(),
+                    hora: 6,
+                    minuto: 0,
+                    ativo: false,
+                    repetir: [1,2,3,4,5],
+                    nome: "Bom dia"
+                });
+            }
+            renderizarAlarmes();
+            atualizarProximoAlarmeUI();
+        }
+
+        function criarRoleta(containerId, valores, valorInicial, onChange, alturaItem = 60, classeItem = 'roleta-item') {
+            const c = document.getElementById(containerId);
+            if(!c) return;
+            c.innerHTML = '';
+            const wrap = document.createElement('div');
+            wrap.className = 'roleta-picker';
+            const ext = [...valores, ...valores, ...valores];
+            ext.forEach(v => {
+                const d = document.createElement('div');
+                d.className = classeItem;
+                d.innerText = v.toString().padStart(2,'0');
+                wrap.appendChild(d);
+            });
+            c.appendChild(wrap);
+            function up() {
+                const idx = Math.round(wrap.scrollTop / alturaItem);
+                const items = wrap.querySelectorAll(`.${classeItem}`);
+                items.forEach((x, i) => {
+                    if(i === idx) x.classList.add('selecionado');
+                    else x.classList.remove('selecionado');
+                });
+                const real = ext[idx];
+                if(real !== undefined) onChange(real);
+            }
+            wrap.addEventListener('scroll', () => requestAnimationFrame(up));
+            let start = ext.findIndex(v => v === valorInicial);
+            if(start === -1) start = valores.length;
+            wrap.scrollTop = start * alturaItem;
+            setTimeout(up, 30);
+        }
+
+        function atualizarPreviewEditor() {
+            const agora = new Date();
+            let data = new Date(agora);
+            data.setHours(horaEdit, minutoEdit, 0);
+            if(data <= agora) data.setDate(data.getDate() + 1);
+            document.getElementById('previewData').innerHTML = `${diasAbrev[data.getDay()]}, ${data.getDate()}/${data.getMonth()+1} - ${horaEdit.toString().padStart(2,'0')}:${minutoEdit.toString().padStart(2,'0')}`;
+        }
+
+        function abrirEditor(id = null) {
+            editandoId = id;
+            document.getElementById('telaAdicionar').style.display = 'block';
+            if(id !== null) {
+                const a = alarmes.find(x => x.id === id);
+                if(a) {
+                    horaEdit = a.hora;
+                    minutoEdit = a.minuto;
+                    diasEdit = [...a.repetir];
+                    document.getElementById('nomeAlarme').value = a.nome || '';
+                    document.getElementById('tituloModal').innerText = 'Editar Alarme';
+                }
+            } else {
+                const a = new Date();
+                horaEdit = a.getHours();
+                minutoEdit = a.getMinutes();
+                diasEdit = [1,2,3,4,5];
+                document.getElementById('nomeAlarme').value = '';
+                document.getElementById('tituloModal').innerText = 'Novo Alarme';
+            }
+            criarRoleta('roletaHoras', Array.from({length:24}, (_,i)=>i), horaEdit, v => { horaEdit = v; atualizarPreviewEditor(); }, 60, 'roleta-item');
+            criarRoleta('roletaMinutos', Array.from({length:60}, (_,i)=>i), minutoEdit, v => { minutoEdit = v; atualizarPreviewEditor(); }, 60, 'roleta-item');
+            atualizarPreviewEditor();
+            
+            const dias = document.querySelectorAll('#telaAdicionar .dia-btn');
+            dias.forEach(btn => {
+                const dia = parseInt(btn.dataset.dia);
+                if(diasEdit.includes(dia)) btn.classList.add('ativo');
+                else btn.classList.remove('ativo');
+                btn.onclick = () => {
+                    if(diasEdit.includes(dia)) {
+                        if(diasEdit.length > 1) diasEdit = diasEdit.filter(d => d !== dia);
+                    } else {
+                        diasEdit.push(dia);
+                    }
+                    dias.forEach(b => {
+                        const d = parseInt(b.dataset.dia);
+                        if(diasEdit.includes(d)) b.classList.add('ativo');
+                        else b.classList.remove('ativo');
+                    });
+                    atualizarPreviewEditor();
+                };
+            });
+        }
+
+        function salvarAlarme() {
+            const nome = document.getElementById('nomeAlarme').value;
+            if(editandoId !== null) {
+                const idx = alarmes.findIndex(a => a.id === editandoId);
+                if(idx !== -1) {
+                    alarmes[idx] = { ...alarmes[idx], hora: horaEdit, minuto: minutoEdit, repetir: [...diasEdit], nome: nome };
+                }
+            } else {
+                alarmes.push({ id: Date.now(), hora: horaEdit, minuto: minutoEdit, ativo: true, repetir: [...diasEdit], nome: nome });
+            }
+            salvarTudo();
+            document.getElementById('telaAdicionar').style.display = 'none';
+        }
+
+        // ========== RELÓGIO MUNDIAL ==========
+        function atualizarRelogioMundial() {
+            const agora = new Date();
+            const brasilia = agora;
+            const londres = new Date(agora.getTime() + (4 * 60 * 60 * 1000));
+            document.getElementById('brasiliaHora').innerText = brasilia.toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit'});
+            document.getElementById('londresHora').innerText = londres.toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit'});
+        }
+
+        // ========== CRONÔMETRO ==========
+        let cronRunning = false, cronPaused = false, cronStartTime = 0, cronPausedTime = 0, cronInterval = null, voltas = [], voltaNumero = 1, tempoVoltaAnterior = 0;
+
+        function formatarCronometro(ms) {
+            const totalSegundos = Math.floor(ms / 1000), minutos = Math.floor(totalSegundos / 60), segundos = totalSegundos % 60, centesimos = Math.floor((ms % 1000) / 10);
+            return `${minutos.toString().padStart(2,'0')}:${segundos.toString().padStart(2,'0')},${centesimos.toString().padStart(2,'0')}`;
+        }
+
+        function atualizarDisplayCron() {
+            let tempoAtual = cronRunning && !cronPaused ? Date.now() - cronStartTime : cronPausedTime;
+            document.getElementById('cronometroDisplay').innerText = formatarCronometro(tempoAtual);
+            return tempoAtual;
+        }
+
+        function atualizarBotoesCron() {
+            const container = document.getElementById('cronBotoes');
+            if(!cronRunning) {
+                container.innerHTML = `<button id="cronIniciar" class="bg-verde w-20 h-20 rounded-full flex items-center justify-center"><span class="text-sm font-semibold">Iniciar</span></button>`;
+                document.getElementById('cronIniciar')?.addEventListener('click', () => { cronRunning = true; cronPaused = false; cronStartTime = Date.now(); cronInterval = setInterval(atualizarDisplayCron, 10); atualizarBotoesCron(); });
+            } else if(cronRunning && !cronPaused) {
+                container.innerHTML = `<button id="cronVolta" class="bg-cinzaEscuro w-20 h-20 rounded-full flex items-center justify-center"><span class="text-sm">Volta</span></button><button id="cronParar" class="bg-vermelho w-20 h-20 rounded-full flex items-center justify-center"><span class="text-sm">Parar</span></button>`;
+                document.getElementById('cronVolta')?.addEventListener('click', () => { const tempo = Date.now() - cronStartTime; voltas.push({numero: voltaNumero++, tempoVolta: tempo - tempoVoltaAnterior, tempoGeral: tempo}); tempoVoltaAnterior = tempo; document.getElementById('listaVoltas').innerHTML = voltas.map(v => `<div class="volta-item"><span>${v.numero.toString().padStart(2,'0')}</span><span>${formatarCronometro(v.tempoVolta)}</span><span>${formatarCronometro(v.tempoGeral)}</span></div>`).join(''); });
+                document.getElementById('cronParar')?.addEventListener('click', () => { clearInterval(cronInterval); cronPaused = true; cronPausedTime = Date.now() - cronStartTime; atualizarBotoesCron(); });
+            } else {
+                container.innerHTML = `<button id="cronRestaurar" class="bg-cinzaEscuro w-20 h-20 rounded-full flex items-center justify-center"><span class="text-sm">Restaurar</span></button><button id="cronRetomar" class="bg-verde w-20 h-20 rounded-full flex items-center justify-center"><span class="text-sm">Retomar</span></button>`;
+                document.getElementById('cronRestaurar')?.addEventListener('click', () => { clearInterval(cronInterval); cronRunning = false; cronPaused = false; voltas = []; voltaNumero = 1; tempoVoltaAnterior = 0; document.getElementById('cronometroDisplay').innerText = '00:00,00'; document.getElementById('listaVoltas').innerHTML = ''; atualizarBotoesCron(); });
+                document.getElementById('cronRetomar')?.addEventListener('click', () => { cronPaused = false; cronStartTime = Date.now() - cronPausedTime; cronInterval = setInterval(atualizarDisplayCron, 10); atualizarBotoesCron(); });
+            }
+        }
+
+        // ========== TEMPORIZADOR ==========
+        let tempHoras = 0, tempMinutos = 0, tempSegundos = 0, tempRestanteSegundos = 0, tempRodando = false, tempPausado = false, tempIntervalObj = null;
+
+        function atualizarDisplayTempGrande() { const h = Math.floor(tempRestanteSegundos/3600), m = Math.floor((tempRestanteSegundos%3600)/60), s = tempRestanteSegundos%60; document.getElementById('tempDisplayGrande').innerText = `${h.toString().padStart(2,'0')} : ${m.toString().padStart(2,'0')} : ${s.toString().padStart(2,'0')}`; }
+        function calcTotal() { return (tempHoras*3600)+(tempMinutos*60)+tempSegundos; }
+        
+        function atualizarBotoesTemp() {
+            const container = document.getElementById('tempBotoes');
+            if(!tempRodando) {
+                container.innerHTML = `<button id="tempIniciar" class="bg-verde w-28 h-14 rounded-full flex items-center justify-center"><span class="text-base font-semibold">Iniciar</span></button>`;
+                document.getElementById('tempIniciar')?.addEventListener('click', () => { if(tempRestanteSegundos<=0) tempRestanteSegundos=calcTotal(); if(tempRestanteSegundos>0){ tempRodando=true; tempPausado=false; tempIntervalObj=setInterval(()=>{ if(tempRestanteSegundos>0){ tempRestanteSegundos--; atualizarDisplayTempGrande(); if(tempRestanteSegundos===0){ clearInterval(tempIntervalObj); tempRodando=false; atualizarBotoesTemp(); tocarSom(); falar("Temporizador finalizado!"); alert("Temporizador finalizado!"); }}},1000); atualizarBotoesTemp(); } });
+            } else if(tempRodando && !tempPausado) {
+                container.innerHTML = `<button id="tempPausar" class="bg-cinzaEscuro w-28 h-14 rounded-full flex items-center justify-center"><span class="text-base">Pausar</span></button><button id="tempParar" class="bg-vermelho w-28 h-14 rounded-full flex items-center justify-center"><span class="text-base">Parar</span></button>`;
+                document.getElementById('tempPausar')?.addEventListener('click', () => { clearInterval(tempIntervalObj); tempPausado=true; atualizarBotoesTemp(); });
+                document.getElementById('tempParar')?.addEventListener('click', () => { clearInterval(tempIntervalObj); tempRodando=false; tempPausado=false; tempRestanteSegundos=calcTotal(); atualizarDisplayTempGrande(); atualizarBotoesTemp(); });
+            } else {
+                container.innerHTML = `<button id="tempRetomar" class="bg-verde w-28 h-14 rounded-full flex items-center justify-center"><span class="text-base">Retomar</span></button><button id="tempPararPausado" class="bg-vermelho w-28 h-14 rounded-full flex items-center justify-center"><span class="text-base">Parar</span></button>`;
+                document.getElementById('tempRetomar')?.addEventListener('click', () => { tempPausado=false; tempIntervalObj=setInterval(()=>{ if(tempRestanteSegundos>0){ tempRestanteSegundos--; atualizarDisplayTempGrande(); if(tempRestanteSegundos===0){ clearInterval(tempIntervalObj); tempRodando=false; atualizarBotoesTemp(); tocarSom(); falar("Temporizador finalizado!"); alert("Temporizador finalizado!"); }}},1000); atualizarBotoesTemp(); });
+                document.getElementById('tempPararPausado')?.addEventListener('click', () => { clearInterval(tempIntervalObj); tempRodando=false; tempPausado=false; tempRestanteSegundos=calcTotal(); atualizarDisplayTempGrande(); atualizarBotoesTemp(); });
+            }
+        }
+
+        function initTemporizador() {
+            criarRoleta('roletaHorasTemp', Array.from({length:100}, (_,i)=>i), 0, v => { tempHoras = v; if(!tempRodando) tempRestanteSegundos = calcTotal(); atualizarDisplayTempGrande(); }, 50, 'roleta-item-pequeno');
+            criarRoleta('roletaMinutosTemp', Array.from({length:60}, (_,i)=>i), 0, v => { tempMinutos = v; if(!tempRodando) tempRestanteSegundos = calcTotal(); atualizarDisplayTempGrande(); }, 50, 'roleta-item-pequeno');
+            criarRoleta('roletaSegundosTemp', Array.from({length:60}, (_,i)=>i), 0, v => { tempSegundos = v; if(!tempRodando) tempRestanteSegundos = calcTotal(); atualizarDisplayTempGrande(); }, 50, 'roleta-item-pequeno');
+            tempRestanteSegundos = 0; atualizarDisplayTempGrande(); atualizarBotoesTemp();
+        }
+
+        function trocarTela(telaId) { document.querySelectorAll('.tela-conteudo').forEach(t => t.classList.remove('ativa')); document.getElementById(telaId).classList.add('ativa'); }
+
+        function init() {
+            carregarAlarmes();
+            setInterval(() => { verificarAlarmes(); atualizarProximoAlarmeUI(); }, 1000);
+            setInterval(atualizarRelogioMundial, 1000);
+            atualizarRelogioMundial();
+            document.getElementById('btnAdicionar').onclick = () => abrirEditor(null);
+            document.getElementById('btnCancelar').onclick = () => document.getElementById('telaAdicionar').style.display = 'none';
+            document.getElementById('btnSalvar').onclick = () => salvarAlarme();
+            document.getElementById('menuCancelar').onclick = () => fecharMenu();
+            document.getElementById('menuDesativar').onclick = () => desativarAlarmeMenu();
+            document.getElementById('menuExcluirTudo').onclick = () => { if(confirm('Excluir todos os alarmes?')) { excluirTodosAlarmes(); fecharMenu(); } };
+            document.getElementById('menuOverlay').onclick = () => fecharMenu();
+            atualizarBotoesCron();
+            initTemporizador();
+            document.querySelectorAll('.aba').forEach(btn => { btn.addEventListener('click', () => { const tela = btn.dataset.tela; document.querySelectorAll('.aba').forEach(b => { b.classList.remove('ativa'); b.classList.add('text-textoCinza'); }); btn.classList.add('ativa'); btn.classList.remove('text-textoCinza'); if(tela === 'alarme') trocarTela('telaAlarme'); else if(tela === 'relogio') trocarTela('telaRelogioMundial'); else if(tela === 'cronometro') trocarTela('telaCronometro'); else if(tela === 'temporizador') trocarTela('telaTemporizador'); }); });
+        }
+        init();
+    </script>
+</body>
+</html>
